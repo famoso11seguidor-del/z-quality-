@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>z quality 3d</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+    background:#0f1115;
+    color:#fff;
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    overflow-y:auto;
+}
+
+header{
+    padding:15px;
+    text-align:center;
+    background:#161a22;
+    font-weight:bold;
+    font-size:18px;
+    border-bottom:1px solid #222;
+}
+
+.main{
+    flex:1;
+    padding:10px;
+}
+
+.video-box{
+    width:100%;
+    background:#1c2030;
+    border-radius:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:10px;
+    aspect-ratio:16 / 9;
+    overflow:hidden;
+    position:relative;
+}
+
+video{
+    width:100%;
+    height:100%;
+    border-radius:12px;
+    object-fit:cover;
+    display:none;
+    transition:
+        transform 1.2s cubic-bezier(0.16,1,0.3,1),
+        filter 1.2s cubic-bezier(0.16,1,0.3,1);
+}
+
+.video-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-bottom:15px;
+}
+
+.upload-btn{
+    padding:12px 20px;
+    background:#4a7dff;
+    border-radius:10px;
+    cursor:pointer;
+    font-size:14px;
+    border:none;
+    color:#fff;
+}
+
+.remove-btn{ background:#ff4a4a; }
+
+.control{
+    background:#161a22;
+    border-radius:12px;
+    padding:12px;
+    margin-bottom:10px;
+}
+
+.control label{
+    display:flex;
+    justify-content:space-between;
+    font-size:13px;
+    margin-bottom:6px;
+}
+
+.control input,
+.control select{ width:100%; }
+
+.bottom-bar{
+    text-align:center;
+    background:#161a22;
+    padding:10px;
+    font-size:12px;
+    opacity:0.8;
+}
+
+/* EFEITOS */
+.fx-glitch{ animation:glitch .6s infinite }
+@keyframes glitch{
+    0%{transform:translate(0)}
+    20%{transform:translate(-1px,1px)}
+    40%{transform:translate(1px,-1px)}
+    60%{transform:translate(-1px,0)}
+    80%{transform:translate(1px,1px)}
+    100%{transform:translate(0)}
+}
+
+.fx-edge-glitch{
+    box-shadow:
+        inset 0 0 12px rgba(255,0,0,.35),
+        inset 0 0 22px rgba(0,150,255,.35);
+}
+
+.fx-edge-blur::after{
+    content:'';
+    position:absolute;
+    inset:0;
+    backdrop-filter: blur(8px);
+    -webkit-mask-image: radial-gradient(circle, transparent 55%, black 80%);
+}
+
+.fx-wide-angle{
+    transform:perspective(800px) scale(1.15) rotateX(2deg);
+}
+
+.fx-smooth{
+    will-change: transform, filter;
+}
+
+/* FLUXO ÓPTICO */
+.fx-optical-max{
+    will-change: transform, filter;
+    animation: opticalFlow .6s linear infinite;
+}
+
+@keyframes opticalFlow{
+    0%{transform:translate(0,0)}
+    25%{transform:translate(.2px,-.2px)}
+    50%{transform:translate(-.2px,.2px)}
+    75%{transform:translate(.2px,.2px)}
+    100%{transform:translate(0,0)}
+}
+
+/* 🔹 BRILHO SUAVE – TELA INICIAL E PROJETOS */
+#startScreen,
+#projectsScreen{
+    background: radial-gradient(
+        circle at top,
+        rgba(120,140,255,0.08),
+        rgba(15,17,21,1) 65%
+    );
+    box-shadow:
+        inset 0 0 60px rgba(120,140,255,0.12),
+        inset 0 0 120px rgba(120,140,255,0.06);
+}
+</style>
+</head>
+
+<body>
+
+<!-- START -->
+<div id="startScreen" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:9999">
+<h2>z quality 3d</h2>
+<button class="upload-btn" onclick="createProject()">Criar Projeto</button>
+<button class="upload-btn" style="background:#7b5cff" onclick="openProjects()">Projetos Salvos</button>
+</div>
+
+<!-- PROJETOS -->
+<div id="projectsScreen" style="position:fixed;inset:0;padding:20px;display:none;flex-direction:column;z-index:9999">
+<h3>Projetos Salvos</h3>
+<div id="projectsList" style="flex:1;overflow:auto;margin:15px 0"></div>
+<button class="upload-btn" onclick="createProject()">Criar Novo</button>
+</div>
+
+<header>z quality 3d</header>
+
+<div class="main">
+
+<div class="video-box">
+<video id="videoPreview" controls></video>
+</div>
+
+<div class="video-actions">
+<label class="upload-btn">
+Adicionar Vídeo
+<input type="file" accept="video/*" hidden onchange="loadVideo(event)">
+</label>
+<button class="upload-btn remove-btn" id="removeBtn" onclick="removeVideo()" style="display:none">Remover</button>
+</div>
+
+<div class="control">
+<label>Efeitos</label>
+<select onchange="applyEffect(this.value)">
+<option value="none">Nenhum</option>
+<option value="glitch1">Falha</option>
+<option value="edgeglitch">Falha borda</option>
+<option value="blur1">Desfocar</option>
+<option value="edgeblur2">Desfocar borda</option>
+<option value="wideangle">Ângulo</option>
+</select>
+</div>
+
+<div class="control">
+<label>Proporção <span id="arVal">16:9</span></label>
+<select onchange="setAspectRatio(this.value)">
+<option value="16/9">16:9</option>
+<option value="9/16">9:16</option>
+<option value="1/1">1:1</option>
+<option value="4/3">4:3</option>
+</select>
+</div>
+
+<div class="control">
+<label>Brilho <span id="bVal">0</span></label>
+<input type="range" min="0" max="100" oninput="updateValue('brightness',this.value)">
+</div>
+
+<div class="control">
+<label>Contraste <span id="cVal">0</span></label>
+<input type="range" min="0" max="100" oninput="updateValue('contrast',this.value)">
+</div>
+
+<div class="control">
+<label>Saturação <span id="sVal">0</span></label>
+<input type="range" min="0" max="100" oninput="updateValue('saturate',this.value)">
+</div>
+
+<div class="control">
+<label>Movimentos Suaves <span id="mVal">0</span></label>
+<input type="range" min="0" max="100" oninput="updateSmooth(this.value)">
+</div>
+
+<div class="control">
+<label>Fluxo Óptico <span id="foVal">Desligado</span></label>
+<select onchange="setOpticalFlow(this.value)">
+<option value="off">Desligado</option>
+<option value="medium">Médio</option>
+<option value="max">Máximo</option>
+</select>
+</div>
+
+<div class="control">
+<label>Exportar Vídeo</label>
+<select id="exportRes">
+<option value="1280x720">720p</option>
+<option value="1920x1080">1080p</option>
+<option value="2560x1440">2K</option>
+<option value="3840x2160">4K</option>
+</select>
+
+<select id="exportFps" style="margin-top:8px">
+<option value="30">30 FPS</option>
+<option value="60">60 FPS</option>
+<option value="120">120 FPS</option>
+</select>
+
+<button class="upload-btn" style="margin-top:10px;width:100%" onclick="exportVideo()">Exportar</button>
+</div>
+
+</div>
+
+<div class="bottom-bar">Preview em tempo real</div>
+
+<script>
+const video=document.getElementById('videoPreview');
+const videoBox=document.querySelector('.video-box');
+const removeBtn=document.getElementById('removeBtn');
+
+const values={brightness:0,contrast:0,saturate:0,smooth:0,effect:'none',opticalFlow:'off'};
+let currentProjectId=null;
+
+function loadVideo(e){
+const f=e.target.files[0];
+if(!f)return;
+video.src=URL.createObjectURL(f);
+video.style.display='block';
+video.play();
+removeBtn.style.display='inline-block';
+}
+
+function removeVideo(){
+video.pause();
+video.src='';
+video.style.display='none';
+removeBtn.style.display='none';
+}
+
+function updateValue(k,v){
+values[k]=Number(v);
+document.getElementById(k[0]+'Val').innerText=v;
+applyFilters();
+saveCurrentProject();
+}
+
+function applyFilters(){
+video.style.filter=
+`brightness(${1+values.brightness/150})
+contrast(${1+values.contrast/150})
+saturate(${1+values.saturate/150})`;
+}
+
+function updateSmooth(v){
+values.smooth=Number(v);
+mVal.innerText=v;
+if(v>0){
+video.classList.add('fx-smooth');
+video.style.filter+=` blur(${v/120}px)`;
+}else video.classList.remove('fx-smooth');
+saveCurrentProject();
+}
+
+function applyEffect(e){
+values.effect=e;
+video.className='';
+videoBox.className='video-box';
+if(e==='glitch1')video.classList.add('fx-glitch');
+if(e==='edgeglitch')videoBox.classList.add('fx-edge-glitch');
+if(e==='blur1')video.style.filter+=' blur(2px)';
+if(e==='edgeblur2')videoBox.classList.add('fx-edge-blur');
+if(e==='wideangle')video.classList.add('fx-wide-angle');
+saveCurrentProject();
+}
+
+function setAspectRatio(r){
+videoBox.style.aspectRatio=r;
+arVal.innerText=r.replace('/' , ':');
+saveCurrentProject();
+}
+
+function setOpticalFlow(l){
+values.opticalFlow=l;
+foVal.innerText=l==='off'?'Desligado':l==='medium'?'Médio':'Máximo';
+video.classList.remove('fx-optical-max');
+if(l==='medium') video.style.filter+=' blur(.3px)';
+if(l==='max'){
+video.classList.add('fx-optical-max');
+video.style.filter+=' blur(.6px)';
+}
+saveCurrentProject();
+}
+
+function exportVideo(){
+alert(
+`Exportação configurada:
+Resolução: ${exportRes.value}
+FPS: ${exportFps.value}
+Fluxo Óptico: ${values.opticalFlow}
+
+⚠️ Interpolação real exige FFmpeg/WebCodecs`
+);
+}
+
+function getProjects(){return JSON.parse(localStorage.getItem('projects')||'[]');}
+function saveProjects(p){localStorage.setItem('projects',JSON.stringify(p));}
+
+function createProject(){
+currentProjectId=Date.now();
+saveCurrentProject();
+startScreen.style.display='none';
+projectsScreen.style.display='none';
+}
+
+function saveCurrentProject(){
+if(!currentProjectId)return;
+let p=getProjects();
+const data={id:currentProjectId,values,aspect:videoBox.style.aspectRatio||'16/9'};
+const i=p.findIndex(x=>x.id===currentProjectId);
+i>=0?p[i]=data:p.push(data);
+saveProjects(p);
+}
+
+function openProjects(){
+startScreen.style.display='none';
+projectsScreen.style.display='flex';
+projectsList.innerHTML='';
+getProjects().forEach(p=>{
+const d=document.createElement('div');
+d.style.padding='10px';
+d.style.background='#161a22';
+d.style.borderRadius='10px';
+d.style.marginBottom='10px';
+d.innerText='Projeto '+new Date(p.id).toLocaleString();
+d.onclick=()=>{
+currentProjectId=p.id;
+Object.assign(values,p.values);
+videoBox.style.aspectRatio=p.aspect;
+applyFilters();
+projectsScreen.style.display='none';
+alert('Projeto carregado. Recarregue o vídeo.');
+};
+projectsList.appendChild(d);
+});
+}
+
+window.onload=()=>openProjects();
+</script>
+
+</body>
+</html>
